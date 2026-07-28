@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "涵总专用诉讼执行工作管理工具",
+  "version": "1.5.0",
+  "description": "涵总专用诉讼执行工作管理工具：表格导入、列表管理、Webhook 周提醒",
+  "permissions": ["storage", "alarms", "cookies", "tabs", "scripting"],
+  "host_permissions": ["https://*/*", "http://*/*"],
+  "action": {
+    "default_title": "涵总专用诉讼执行工作管理工具",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

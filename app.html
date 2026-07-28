@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>涵总专用诉讼执行工作管理工具</title>
+  <link rel="stylesheet" href="vendor/bootstrap.min.css" />
+  <link rel="stylesheet" href="vendor/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="app-bg" aria-hidden="true"></div>
+
+  <div class="container-xl py-4 app-shell">
+    <header class="hero card border-0 shadow-sm mb-3">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap gap-3 justify-content-between align-items-end">
+          <div>
+            <div class="text-brand small fw-semibold letter-wide mb-1">
+              <i class="bi bi-briefcase me-1"></i>涵总专用
+            </div>
+            <h1 class="hero-title mb-2">涵总专用诉讼执行工作管理工具</h1>
+            <div id="statsBar" class="d-flex flex-wrap gap-2"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center toolbar">
+            <div class="input-group input-group-sm import-mode-group">
+              <span class="input-group-text">导入方式</span>
+              <select id="importMode" class="form-select">
+                <option value="merge" selected>合并</option>
+                <option value="replace">覆盖</option>
+              </select>
+            </div>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden />
+            <button type="button" class="btn btn-outline-secondary" id="btnImport">
+              <i class="bi bi-upload me-1"></i>导入本地
+            </button>
+            <button type="button" class="btn btn-primary" id="btnAdd">
+              <i class="bi bi-plus-lg me-1"></i>新增案件
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="btnExport">
+              <i class="bi bi-download me-1"></i>导出 JSON
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="btnWebhook" title="配置通知 Webhook">
+              <i class="bi bi-broadcast me-1"></i>Webhook
+            </button>
+            <button type="button" class="btn btn-outline-secondary" id="btnKeywords" title="管理日记提醒关键字">
+              <i class="bi bi-tags me-1"></i>关键字
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="card border-0 shadow-sm mb-3" aria-label="在线表格导入">
+      <div class="card-body p-3">
+        <label class="form-label small text-secondary mb-2" for="onlineUrlInput">
+          <i class="bi bi-link-45deg me-1"></i>在线表格地址
+        </label>
+        <div class="input-group">
+          <input
+            type="url"
+            id="onlineUrlInput"
+            class="form-control"
+            placeholder="粘贴 Google 表格 / 腾讯文档 / 直接 xlsx·csv 链接"
+            autocomplete="off"
+          />
+          <button type="button" class="btn btn-accent" id="btnImportUrl">
+            <i class="bi bi-cloud-download me-1"></i>从在线地址导入
+          </button>
+        </div>
+        <div class="form-text mt-2">
+          腾讯文档支持登录态导入：请先在本浏览器登录 docs.qq.com，并确保当前账号对该表格有查看权限；导入时会自动打开文档页携带 Cookie 导出。
+        </div>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm mb-3">
+      <div class="card-body p-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-md">
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input
+                type="search"
+                id="searchInput"
+                class="form-control"
+                placeholder="搜索项目 / 待办 / 当事人 / 案号"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+          <div class="col-md-auto">
+            <select id="statusFilter" class="form-select">
+              <option value="all">全部状态</option>
+              <option value="active">进行中</option>
+              <option value="paused">暂缓</option>
+              <option value="closed">已结案</option>
+            </select>
+          </div>
+          <div class="col-md-auto">
+            <span id="listMeta" class="text-secondary small"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card border-0 shadow-sm list-card">
+      <div class="card-header bg-transparent border-0 pt-3 pb-0 px-3">
+        <div class="list-header d-none d-lg-grid text-secondary small fw-semibold">
+          <span>状态</span>
+          <span>项目</span>
+          <span>目前待办</span>
+          <span>阶段</span>
+          <span>类型</span>
+          <span>案号</span>
+        </div>
+      </div>
+      <div class="card-body pt-2 px-2 px-md-3">
+        <main id="caseList" class="case-list" aria-label="案件列表"></main>
+      </div>
+    </section>
+  </div>
+
+  <div
+    class="offcanvas offcanvas-end case-offcanvas"
+    tabindex="-1"
+    id="drawer"
+    aria-labelledby="drawerTitle"
+  >
+    <div class="offcanvas-header border-bottom">
+      <div>
+        <div class="text-brand small fw-semibold letter-wide text-uppercase mb-1">案件详情</div>
+        <h2 class="offcanvas-title h4 mb-0" id="drawerTitle">编辑案件</h2>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="关闭"></button>
+    </div>
+    <div class="offcanvas-actions border-bottom px-3 py-2 d-flex gap-2 justify-content-end sticky-top bg-body">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="btnAppendDiary">
+        <i class="bi bi-journal-plus me-1"></i>追加日记
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm" id="btnDelete" hidden>
+        <i class="bi bi-trash me-1"></i>删除
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" id="btnSave">
+        <i class="bi bi-check2 me-1"></i>保存
+      </button>
+    </div>
+    <div class="offcanvas-body">
+      <form id="caseForm" class="case-form" onsubmit="return false;"></form>
+    </div>
+  </div>
+
+  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3">
+    <div
+      id="appToast"
+      class="toast align-items-center border-0"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div class="d-flex">
+        <div class="toast-body" id="appToastBody"></div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="关闭"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Webhook 配置 -->
+  <div class="modal fade" id="webhookModal" tabindex="-1" aria-labelledby="webhookModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="webhookModalLabel">
+            <i class="bi bi-broadcast me-1"></i>Webhook 通知地址
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="webhookUrlInput">Webhook URL</label>
+            <input
+              type="url"
+              id="webhookUrlInput"
+              class="form-control"
+              placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
+              autocomplete="off"
+            />
+            <div class="form-text">
+              每周一上午 10:00，若案件「工作日记」最后一行含关键字且其后无新行，将向此地址发送提醒。
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="webhookFormatSelect">消息格式</label>
+            <select id="webhookFormatSelect" class="form-select">
+              <option value="wecom">企业微信</option>
+              <option value="dingtalk">钉钉</option>
+              <option value="feishu">飞书</option>
+              <option value="generic">通用 JSON</option>
+            </select>
+          </div>
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="webhookEnabledSwitch" checked />
+            <label class="form-check-label" for="webhookEnabledSwitch">启用每周提醒</label>
+          </div>
+          <div id="nextAlarmHint" class="small text-secondary"></div>
+        </div>
+        <div class="modal-footer justify-content-between">
+          <button type="button" class="btn btn-outline-primary" id="btnTestWebhook">
+            <i class="bi bi-send me-1"></i>立即检查并发送
+          </button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="button" class="btn btn-primary" id="btnSaveWebhook">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关键字管理 -->
+  <div class="modal fade" id="keywordsModal" tabindex="-1" aria-labelledby="keywordsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="keywordsModalLabel">
+            <i class="bi bi-tags me-1"></i>日记提醒关键字
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-secondary mb-3">
+            当「工作日记」最后一行包含以下任一关键字，且该行后没有下一行时，会在每周一 10:00 通过 Webhook 提醒。
+          </p>
+          <div class="input-group mb-3">
+            <input
+              type="text"
+              id="keywordInput"
+              class="form-control"
+              placeholder="输入关键字，如：续封、跟进"
+              autocomplete="off"
+            />
+            <button type="button" class="btn btn-primary" id="btnAddKeyword">
+              <i class="bi bi-plus-lg me-1"></i>新增
+            </button>
+          </div>
+          <div id="keywordList" class="d-flex flex-wrap gap-2"></div>
+          <div id="keywordEmpty" class="text-secondary small mt-2">暂无关键字，请先新增。</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/jquery-3.7.1.min.js"></script>
+  <script src="vendor/bootstrap.bundle.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/reminder.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/list.js"></script>
+  <script src="js/form.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
