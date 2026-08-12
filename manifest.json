@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "涵总专用诉讼执行工作管理工具",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "涵总专用诉讼执行工作管理工具：表格导入、列表管理、Webhook 周提醒",
   "permissions": ["storage", "alarms", "cookies", "tabs", "scripting"],
   "host_permissions": ["https://*/*", "http://*/*"],

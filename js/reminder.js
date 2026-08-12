@@ -145,7 +145,61 @@
     return target.getTime();
   }
 
+  /** 本周一 10:00（本地时区） */
+  function thisMonday10am(from = new Date()) {
+    const d = new Date(from);
+    d.setHours(10, 0, 0, 0);
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    d.setDate(d.getDate() + diff);
+    return d;
+  }
+
+  async function alreadySentThisWeek(from = new Date()) {
+    const monday = thisMonday10am(from).getTime();
+    const stored = await chrome.storage.local.get("lastReminderResult");
+    const last = stored.lastReminderResult;
+    if (!last?.sent || !last.sentAt) return false;
+    return new Date(last.sentAt).getTime() >= monday;
+  }
+
+  /**
+   * 若已过本周一 10:00 且本周还没成功发过，则补发一次。
+   * 解决：Chrome 当时没开 / 扩展被挂起后，重排闹钟把过期提醒清掉的问题。
+   */
+  async function catchUpIfMissed(from = new Date()) {
+    const now = new Date(from);
+    const monday = thisMonday10am(now);
+    if (now.getTime() < monday.getTime()) {
+      return { skipped: true, reason: "尚未到本周一 10:00" };
+    }
+    if (await alreadySentThisWeek(now)) {
+      return { skipped: true, reason: "本周已发送过" };
+    }
+    try {
+      const result = await runWeeklyReminder({ force: false });
+      return { ...result, catchUp: true };
+    } catch (err) {
+      await chrome.storage.local.set({
+        lastReminderResult: {
+          sent: false,
+          catchUp: true,
+          error: String(err.message || err),
+          sentAt: new Date().toISOString(),
+        },
+      });
+      throw err;
+    }
+  }
+
   async function scheduleWeeklyAlarm() {
+    // 先尝试补发错过的周一提醒，再预约下一次
+    try {
+      await catchUpIfMissed();
+    } catch (err) {
+      console.error("[reminder] catch-up failed", err);
+    }
+
     const when = nextMonday10am();
     await chrome.alarms.clear(ALARM_NAME);
     chrome.alarms.create(ALARM_NAME, {
@@ -165,6 +219,9 @@
     sendWebhook,
     runWeeklyReminder,
     nextMonday10am,
+    thisMonday10am,
+    alreadySentThisWeek,
+    catchUpIfMissed,
     scheduleWeeklyAlarm,
   };
 })();

@@ -29,6 +29,11 @@ chrome.runtime.onStartup.addListener(() => {
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== CaseReminder.ALARM_NAME) return;
   try {
+    // 同一周内避免重复推送（闹钟延迟触发 / 补发后再次触发）
+    if (await CaseReminder.alreadySentThisWeek()) {
+      console.log("[reminder] skip: already sent this week");
+      return;
+    }
     const result = await CaseReminder.runWeeklyReminder();
     console.log("[reminder] weekly run", result);
   } catch (err) {
